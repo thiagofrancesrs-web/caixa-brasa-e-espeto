@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Caixa Brasa e Espeto</title>
+  <meta name="description" content="Movimentação de caixa do espetinho Brasa e Espeto: entradas, saídas e levantamentos diário, semanal, mensal, semestral e anual.">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
+</head>
+<body>
+
+  <!-- ============ TELA DE LOGIN ============ -->
+  <main id="login-screen" class="login-screen" hidden>
+    <div class="login-card">
+      <div class="login-logo" aria-hidden="true">🔥</div>
+      <h1>Caixa Brasa e Espeto</h1>
+      <p class="login-subtitle">Entre com o login do administrador para ver e lançar as movimentações do caixa.</p>
+
+      <div id="config-error" class="alert alert-error" hidden>
+        <strong>O aplicativo ainda não foi configurado.</strong>
+        <p>Falta preencher o arquivo <code>config.js</code> com a URL e a chave <em>anon</em> do Supabase. Veja o passo a passo no <code>README.md</code> do repositório.</p>
+      </div>
+
+      <div class="auth-toggle" role="group" aria-label="Entrar ou cadastrar administrador">
+        <button type="button" id="tab-login" class="btn btn-chip is-active" aria-pressed="true">Entrar</button>
+        <button type="button" id="tab-signup" class="btn btn-chip" aria-pressed="false">Cadastrar administrador</button>
+      </div>
+
+      <div id="admin-exists-notice" class="alert alert-success" hidden>
+        <strong>O administrador já foi cadastrado.</strong>
+        <p>Entre com o e-mail e a senha cadastrados. Novos cadastros não ganham acesso ao caixa.</p>
+      </div>
+
+      <form id="login-form" novalidate>
+        <label for="login-email">E-mail</label>
+        <input type="email" id="login-email" name="email" autocomplete="username" required placeholder="administrador@exemplo.com">
+
+        <label for="login-password">Senha</label>
+        <input type="password" id="login-password" name="password" autocomplete="current-password" required placeholder="Sua senha">
+
+        <div id="login-success" class="alert alert-success" hidden></div>
+        <div id="login-error" class="alert alert-error" hidden></div>
+
+        <button type="submit" id="login-button" class="btn btn-primary btn-block">Entrar</button>
+      </form>
+
+      <form id="signup-form" novalidate hidden>
+        <p class="form-hint">
+          A <strong>primeira conta cadastrada</strong> vira a administradora do
+          caixa automaticamente. Cadastros feitos depois não ganham acesso.
+        </p>
+
+        <label for="signup-name">Nome (opcional)</label>
+        <input type="text" id="signup-name" name="name" autocomplete="name" placeholder="Nome da administradora">
+
+        <label for="signup-email">E-mail do administrador</label>
+        <input type="email" id="signup-email" name="email" autocomplete="username" required placeholder="administrador@exemplo.com">
+
+        <label for="signup-password">Senha</label>
+        <input type="password" id="signup-password" name="password" autocomplete="new-password" required minlength="6" placeholder="Crie uma senha (mínimo 6 caracteres)">
+
+        <label for="signup-password-confirm">Confirmar senha</label>
+        <input type="password" id="signup-password-confirm" name="password-confirm" autocomplete="new-password" required placeholder="Repita a senha">
+
+        <div id="signup-error" class="alert alert-error" hidden></div>
+
+        <button type="submit" id="signup-button" class="btn btn-primary btn-block">Cadastrar administrador</button>
+      </form>
+    </div>
+  </main>
+
+  <!-- ============ ACESSO NÃO AUTORIZADO ============ -->
+  <main id="unauthorized-screen" class="login-screen" hidden>
+    <div class="login-card">
+      <div class="login-logo" aria-hidden="true">🔒</div>
+      <h1>Acesso não autorizado</h1>
+      <p class="login-subtitle">
+        Você entrou com <strong id="unauthorized-email"></strong>, mas esse e-mail
+        não está cadastrado como administrador do caixa.
+      </p>
+      <p class="login-subtitle">
+        Peça para quem administra o sistema cadastrar seu e-mail na tabela
+        <code>admins</code> do Supabase, ou saia e entre com o e-mail certo.
+      </p>
+      <button type="button" id="unauthorized-logout" class="btn btn-primary btn-block">Sair e trocar de conta</button>
+    </div>
+  </main>
+
+  <!-- ============ APLICATIVO ============ -->
+  <div id="app-screen" hidden>
+    <header class="topbar">
+      <div class="topbar-title">
+        <span aria-hidden="true">🔥</span>
+        <div>
+          <strong>Caixa Brasa e Espeto</strong>
+          <small id="user-email"></small>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" id="theme-toggle" class="btn btn-ghost" aria-label="Alternar tema claro e escuro">🌙</button>
+        <button type="button" id="logout-button" class="btn btn-ghost">Sair</button>
+      </div>
+    </header>
+
+    <main class="container">
+
+      <div id="app-error" class="alert alert-error" hidden></div>
+
+      <!-- Saldo -->
+      <section class="balance-card" aria-label="Saldo atual">
+        <span class="balance-label">Saldo atual</span>
+        <strong id="balance-value" class="balance-value">R$ 0,00</strong>
+        <span id="balance-detail" class="balance-detail"></span>
+      </section>
+
+      <!-- Ações -->
+      <section class="actions">
+        <button type="button" id="add-entrada" class="btn btn-entrada">+ Entrada</button>
+        <button type="button" id="add-saida" class="btn btn-saida">− Saída</button>
+      </section>
+
+      <!-- Levantamentos -->
+      <section aria-label="Levantamentos por período">
+        <h2>Levantamentos</h2>
+        <div id="period-cards" class="period-cards" role="tablist" aria-label="Escolha o período"></div>
+
+        <div class="period-nav">
+          <button type="button" id="period-prev" class="btn btn-ghost">← Anterior</button>
+          <strong id="period-title"></strong>
+          <button type="button" id="period-next" class="btn btn-ghost">Próximo →</button>
+        </div>
+
+        <div class="period-summary">
+          <div class="summary-box">
+            <span>Entradas</span>
+            <strong id="summary-entradas" class="text-entrada">R$ 0,00</strong>
+          </div>
+          <div class="summary-box">
+            <span>Saídas</span>
+            <strong id="summary-saidas" class="text-saida">R$ 0,00</strong>
+          </div>
+          <div class="summary-box">
+            <span>Resultado</span>
+            <strong id="summary-resultado">R$ 0,00</strong>
+          </div>
+          <div class="summary-box">
+            <span>Lançamentos</span>
+            <strong id="summary-count">0</strong>
+          </div>
+        </div>
+
+        <p id="period-comparison" class="comparison"></p>
+
+        <div class="card">
+          <h3 id="chart-title">Histórico</h3>
+          <div class="chart-legend">
+            <span><i class="legend-dot legend-entrada"></i> Entradas</span>
+            <span><i class="legend-dot legend-saida"></i> Saídas</span>
+          </div>
+          <div id="chart" class="chart" aria-label="Gráfico de entradas e saídas"></div>
+        </div>
+
+        <div class="card">
+          <h3>De onde veio / para onde foi</h3>
+          <div id="source-summary"></div>
+        </div>
+      </section>
+
+      <!-- Movimentações -->
+      <section aria-label="Movimentações do período">
+        <div class="section-header">
+          <h2>Movimentações</h2>
+          <button type="button" id="export-csv" class="btn btn-ghost">Exportar CSV</button>
+        </div>
+
+        <div class="filters">
+          <div class="filter-buttons" role="group" aria-label="Filtrar por tipo">
+            <button type="button" class="btn btn-chip is-active" data-filter="todos">Todos</button>
+            <button type="button" class="btn btn-chip" data-filter="entrada">Entradas</button>
+            <button type="button" class="btn btn-chip" data-filter="saida">Saídas</button>
+          </div>
+          <input type="search" id="search-input" placeholder="Buscar por origem, destino ou categoria…" aria-label="Buscar movimentações">
+        </div>
+
+        <div id="movements-list"></div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ============ FORMULÁRIO DE LANÇAMENTO ============ -->
+  <dialog id="movement-dialog" class="dialog">
+    <form id="movement-form" novalidate>
+      <h2 id="dialog-title">Novo lançamento</h2>
+
+      <div class="type-toggle" role="group" aria-label="Tipo do lançamento">
+        <button type="button" id="type-entrada" class="btn btn-chip">+ Entrada</button>
+        <button type="button" id="type-saida" class="btn btn-chip">− Saída</button>
+      </div>
+
+      <label for="field-amount">Valor (R$)</label>
+      <input type="text" id="field-amount" inputmode="decimal" required placeholder="Ex.: 150,00">
+
+      <label for="field-date">Data</label>
+      <input type="date" id="field-date" required>
+
+      <label for="field-source" id="field-source-label">De onde entrou</label>
+      <input type="text" id="field-source" required placeholder="Ex.: Vendas do balcão">
+
+      <label for="field-payment">Forma de pagamento</label>
+      <select id="field-payment">
+        <option value="dinheiro">Dinheiro</option>
+        <option value="pix">Pix</option>
+        <option value="cartao">Cartão</option>
+      </select>
+
+      <label for="field-category">Categoria</label>
+      <input type="text" id="field-category" list="category-suggestions" placeholder="Ex.: Vendas">
+      <datalist id="category-suggestions">
+        <option value="Vendas"></option>
+        <option value="Espetinhos"></option>
+        <option value="Frango assado"></option>
+        <option value="Bebidas"></option>
+        <option value="Insumos"></option>
+        <option value="Carvão e gás"></option>
+        <option value="Funcionários"></option>
+        <option value="Aluguel"></option>
+        <option value="Energia e água"></option>
+        <option value="Outros"></option>
+      </datalist>
+
+      <div id="form-error" class="alert alert-error" hidden></div>
+
+      <div class="dialog-actions">
+        <button type="button" id="dialog-cancel" class="btn btn-ghost">Cancelar</button>
+        <button type="submit" id="dialog-save" class="btn btn-primary">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="loading" class="loading" hidden>Carregando…</div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

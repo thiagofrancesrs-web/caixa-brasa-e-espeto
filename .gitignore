@@ -1,0 +1,21 @@
+# Arquivos do sistema operacional
+.DS_Store
+Thumbs.db
+
+# Editores
+.vscode/
+.idea/
+*.swp
+
+# Dependências e builds (este projeto não tem etapa de build,
+# mas fica aqui por segurança)
+node_modules/
+dist/
+
+# Variáveis de ambiente e segredos locais — nunca publicar
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
